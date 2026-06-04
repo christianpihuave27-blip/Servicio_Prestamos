@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gota a Gota - Sistema de Cobros</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        :root {
+            --primary: #1e40af; --primary-dark: #1e3a8a; --secondary: #10b981;
+            --danger: #ef4444; --warning: #f59e0b; --bg: #f1f5f9;
+            --card: #ffffff; --text: #1e293b; --text-light: #64748b; --border: #e2e8f0;
+        }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+        .login-screen {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px;
+        }
+        .login-box {
+            background: white; padding: 30px 20px; border-radius: 20px;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); width: 100%; max-width: 400px; text-align: center;
+        }
+        .login-box h1 { color: var(--primary); margin-bottom: 8px; font-size: 24px; }
+        .login-box .subtitle { color: var(--text-light); margin-bottom: 24px; font-size: 13px; }
+        .login-box .logo { font-size: 40px; color: var(--primary); margin-bottom: 16px; }
+        .form-group { margin-bottom: 16px; text-align: left; }
+        .form-group label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 14px; }
+        .form-group input, .form-group select {
+            width: 100%; padding: 14px 16px; border: 2px solid var(--border); border-radius: 12px;
+            font-size: 16px; transition: all 0.3s; font-family: inherit; -webkit-appearance: none;
+        }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--primary); }
+        .btn {
+            padding: 14px 24px; border: none; border-radius: 12px; font-size: 16px; font-weight: 600;
+            cursor: pointer; transition: all 0.3s; font-family: inherit; display: inline-flex; align-items: center; gap: 8px; touch-action: manipulation;
+        }
+        .btn-primary { background: var(--primary); color: white; width: 100%; justify-content: center; }
+        .btn-primary:active { background: var(--primary-dark); transform: scale(0.98); }
+        .btn-success { background: var(--secondary); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-warning { background: var(--warning); color: white; }
+        .btn-sm { padding: 10px 14px; font-size: 13px; }
+        .app-container { display: none; min-height: 100vh; }
+        .sidebar {
+            position: fixed; left: 0; top: 0; bottom: 0; width: 260px; background: white;
+            border-right: 1px solid var(--border); padding: 20px 0; z-index: 100; overflow-y: auto;
+            transform: translateX(-100%); transition: transform 0.3s;
+        }
+        .sidebar.open { transform: translateX(0); }
+        .sidebar-header { padding: 0 20px 20px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+        .sidebar-header h2 { color: var(--primary); font-size: 18px; display: flex; align-items: center; gap: 8px; }
+        .sidebar-header .user-info { margin-top: 10px; font-size: 12px; color: var(--text-light); }
+        .nav-item {
+            padding: 14px 20px; cursor: pointer; display: flex; align-items: center; gap: 12px;
+            transition: all 0.2s; border-left: 3px solid transparent; font-size: 14px; font-weight: 500;
+        }
+        .nav-item:hover, .nav-item.active { background: #eff6ff; border-left-color: var(--primary); color: var(--primary); }
+        .nav-item i { width: 20px; text-align: center; }
+        .main-content { padding: 16px; min-height: 100vh; margin-left: 0; }
+        .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+        .page-header h1 { font-size: 20px; font-weight: 700; }
+        .menu-toggle {
+            position: fixed; top: 16px; left: 16px; z-index: 99; background: var(--primary); color: white;
+            width: 44px; height: 44px; border-radius: 12px; border: none; display: flex; align-items: center;
+            justify-content: center; font-size: 18px; cursor: pointer; box-shadow: 0 4px 12px rgba(30,64,175,0.3);
+        }
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+        .stat-card {
+            background: white; padding: 16px; border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            position: relative; overflow: hidden;
+        }
+        .stat-card::before { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; }
+        .stat-card.blue::before { background: var(--primary); }
+        .stat-card.green::before { background: var(--secondary); }
+        .stat-card.red::before { background: var(--danger); }
+        .stat-card.orange::before { background: var(--warning); }
+        .stat-card .label { font-size: 11px; color: var(--text-light); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .stat-card .value { font-size: 22px; font-weight: 700; color: var(--text); }
+        .card { background: white; border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow: hidden; margin-bottom: 16px; }
+        .card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .card-header h3 { font-size: 15px; font-weight: 600; }
+        .card-body { padding: 16px; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 10px 8px; text-align: left; }
+        th { background: #f8fafc; font-weight: 600; color: var(--text-light); text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px; }
+        tr:hover { background: #f8fafc; }
+        .badge { padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+        .badge-success { background: #d1fae5; color: #065f46; }
+        .badge-warning { background: #fef3c7; color: #92400e; }
+        .badge-danger { background: #fee2e2; color: #991b1b; }
+        .badge-info { background: #dbeafe; color: #1e40af; }
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5);
+            display: none; align-items: flex-end; justify-content: center; z-index: 2000; backdrop-filter: blur(4px);
+        }
+        .modal-overlay.active { display: flex; }
+        .modal { background: white; border-radius: 20px 20px 0 0; width: 100%; max-height: 85vh; overflow-y: auto; box-shadow: 0 -10px 40px rgba(0,0,0,0.2); }
+        .modal-header { padding: 20px 20px 0; display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h2 { font-size: 18px; }
+        .modal-close { background: none; border: none; font-size: 24px; cursor: pointer; color: var(--text-light); width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        .modal-body { padding: 16px 20px; }
+        .modal-footer { padding: 0 20px 20px; display: flex; justify-content: flex-end; gap: 10px; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .notification-container { position: fixed; top: 16px; right: 16px; left: 16px; z-index: 3000; display: flex; flex-direction: column; gap: 10px; }
+        .notification {
+            background: white; padding: 14px 16px; border-radius: 12px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+            display: flex; align-items: center; gap: 10px; animation: slideIn 0.3s ease; border-left: 4px solid;
+        }
+        .notification.success { border-left-color: var(--secondary); }
+        .notification.error { border-left-color: var(--danger); }
+        .notification.warning { border-left-color: var(--warning); }
+        .notification.info { border-left-color: var(--primary); }
+        @keyframes slideIn { from { transform: translateY(-100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes slideOut { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-100%); opacity: 0; } }
+        .notification.removing { animation: slideOut 0.3s ease forwards; }
+        .search-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+        .search-bar input { flex: 1; min-width: 200px; padding: 12px 14px; border: 2px solid var(--border); border-radius: 10px; font-size: 14px; }
+        .search-bar input:focus { outline: none; border-color: var(--primary); }
+        .payments-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        .payment-card { background: white; border-radius: 12px; padding: 16px; border: 2px solid var(--border); }
+        .payment-card .client-name { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+        .payment-card .client-info { color: var(--text-light); font-size: 12px; margin-bottom: 10px; }
+        .payment-card .amount { font-size: 22px; font-weight: 700; color: var(--primary); margin-bottom: 6px; }
+        .payment-card .due-date { font-size: 12px; color: var(--text-light); display: flex; align-items: center; gap: 6px; }
+        .payment-card .due-date.overdue { color: var(--danger); font-weight: 600; }
+        .payment-card .due-date.today { color: var(--warning); font-weight: 600; }
+        .payment-card .actions { margin-top: 12px; display: flex; gap: 8px; }
+        .week-summary { background: white; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+        .week-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; }
+        .day-box { text-align: center; padding: 10px 4px; border-radius: 10px; background: var(--bg); font-size: 11px; }
+        .day-box.active { background: var(--primary); color: white; }
+        .day-box .day-name { font-size: 10px; text-transform: uppercase; margin-bottom: 2px; }
+        .day-box .day-number { font-size: 16px; font-weight: 700; }
+        .day-box .day-amount { font-size: 10px; margin-top: 2px; opacity: 0.9; }
+        .empty-state { text-align: center; padding: 40px 16px; color: var(--text-light); }
+        .empty-state i { font-size: 36px; margin-bottom: 12px; opacity: 0.5; }
+        .empty-state h3 { margin-bottom: 6px; color: var(--text); font-size: 16px; }
+        .page { display: none; }
+        .page.active { display: block; }
+        .action-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+        .hidden-input { display: none; }
+        .overlay-backdrop { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 90; display: none; }
+        .overlay-backdrop.active { display: block; }
+        
+        @media (min-width: 768px) {
+            .sidebar { transform: translateX(0); }
+            .main-content { margin-left: 260px; padding: 24px 32px; }
+            .menu-toggle { display: none; }
+            .stats-grid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+            .payments-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+            .modal { border-radius: 20px; width: 90%; max-width: 600px; max-height: 90vh; }
+            .modal-overlay { align-items: center; }
+        }
+    </style>
+</head>
+<body>
+    <div class="login-screen" id="loginScreen">
+        <div class="login-box">
+            <div class="logo"><i class="fas fa-hand-holding-dollar"></i></div>
+            <h1>Gota a Gota</h1>
+            <p class="subtitle">Sistema de Gestión de Cobros</p>
+            <div id="loginForm">
+                <div class="form-group"><label>Usuario</label><input type="text" id="loginUsername" placeholder="Ingrese su usuario" value="admin" autocomplete="off"></div>
+                <div class="form-group"><label>Contraseña</label><input type="password" id="loginPassword" placeholder="Ingrese su contraseña" value="admin"></div>
+                <button class="btn btn-primary" onclick="login()"><i class="fas fa-sign-in-alt"></i> Iniciar Sesión</button>
+            </div>
+            <div id="registerForm" style="display:none;">
+                <div class="form-group"><label>Nombre Completo</label><input type="text" id="regName" placeholder="Su nombre completo"></div>
+                <div class="form-group"><label>Usuario</label><input type="text" id="regUsername" placeholder="Nombre de usuario"></div>
+                <div class="form-group"><label>Contraseña</label><input type="password" id="regPassword" placeholder="Contraseña"></div>
+                <div class="form-group"><label>Confirmar Contraseña</label><input type="password" id="regPassword2" placeholder="Repita la contraseña"></div>
+                <button class="btn btn-primary" onclick="register()"><i class="fas fa-user-plus"></i> Crear Cuenta</button>
+                <p style="margin-top:16px; font-size:13px; color:var(--text-light);"><a href="#" onclick="showLogin()" style="color:var(--primary);">Ya tengo cuenta</a></p>
+            </div>
+            <p id="loginToggle" style="margin-top:16px; font-size:13px; color:var(--text-light);">¿No tienes cuenta? <a href="#" onclick="showRegister()" style="color:var(--primary); font-weight:600;">Regístrate</a></p>
+        </div>
+    </div>
+
+    <div class="app-container" id="appContainer">
+        <button class="menu-toggle" id="menuToggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+        <div class="overlay-backdrop" id="overlayBackdrop" onclick="toggleSidebar()"></div>
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h2><i class="fas fa-hand-holding-dollar"></i> Gota a Gota</h2>
+                <div class="user-info"><i class="fas fa-user-circle"></i> <span id="currentUserName">Admin</span></div>
+            </div>
+            <div class="nav-item active" onclick="showPage('dashboard')"><i class="fas fa-chart-line"></i> Dashboard</div>
+            <div class="nav-item" onclick="showPage('clients')"><i class="fas fa-users"></i> Clientes</div>
+            <div class="nav-item" onclick="showPage('payments')"><i class="fas fa-money-bill-wave"></i> Cobros Hoy <span id="notifBadge" class="badge badge-danger" style="margin-left:auto; display:none;">0</span></div>
+            <div class="nav-item" onclick="showPage('history')"><i class="fas fa-history"></i> Historial</div>
+            <div class="nav-item" onclick="showPage('reports')"><i class="fas fa-file-invoice-dollar"></i> Reportes</div>
+            <div class="nav-item" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</div>
+        </div>
+
+        <div class="main-content">
+            <div class="page active" id="page-dashboard">
+                <div class="page-header">
+                    <h1><i class="fas fa-chart-line"></i> Dashboard</h1>
+                    <div class="action-buttons">
+                        <button class="btn btn-success btn-sm" onclick="exportData()"><i class="fas fa-download"></i> Exportar</button>
+                        <button class="btn btn-primary btn-sm" onclick="document.getElementById('importFile').click()"><i class="fas fa-upload"></i> Importar</button>
+                        <input type="file" id="importFile" class="hidden-input" accept=".json" onchange="importData(this)">
+                    </div>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-card blue"><div class="label">Total Prestado</div><div class="value" id="statTotalLoaned">$0</div></div>
+                    <div class="stat-card green"><div class="label">Total Cobrado</div><div class="value" id="statTotalCollected">$0</div></div>
+                    <div class="stat-card orange"><div class="label">Cobros Hoy</div><div class="value" id="statTodayDue">0</div></div>
+                    <div class="stat-card red"><div class="label">Saldo Pendiente</div><div class="value" id="statPending">$0</div></div>
+                </div>
+                <div class="week-summary">
+                    <h3 style="font-size:15px; font-weight:600; margin-bottom:8px;"><i class="fas fa-calendar-week"></i> Resumen Semanal</h3>
+                    <div class="week-days" id="weekSummary"></div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h3><i class="fas fa-bell"></i> Cobros Hoy</h3><button class="btn btn-primary btn-sm" onclick="showPage('payments')">Ver</button></div>
+                    <div class="card-body"><div id="todayPaymentsList"></div></div>
+                </div>
+            </div>
+
+            <div class="page" id="page-clients">
+                <div class="page-header">
+                    <h1><i class="fas fa-users"></i> Clientes</h1>
+                    <button class="btn btn-primary btn-sm" onclick="openClientModal()"><i class="fas fa-plus"></i> Nuevo</button>
+                </div>
+                <div class="search-bar">
+                    <input type="text" id="clientSearch" placeholder="Buscar cliente..." onkeyup="filterClients()">
+                    <select id="clientFilter" onchange="filterClients()" style="padding:12px; border:2px solid var(--border); border-radius:10px; font-size:14px;">
+                        <option value="all">Todos</option><option value="weekly">Semanal</option><option value="biweekly">Quincenal</option><option value="monthly">Mensual</option>
+                    </select>
+                </div>
+                <div class="card">
+                    <div class="card-body" style="padding:0; overflow-x:auto;">
+                        <table>
+                            <thead><tr><th>Cliente</th><th>Tel</th><th>Monto</th><th>Cuota</th><th>Freq</th><th>Próx</th><th>Saldo</th><th>Acc</th></tr></thead>
+                            <tbody id="clientsTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="page" id="page-payments">
+                <div class="page-header">
+                    <h1><i class="fas fa-money-bill-wave"></i> Cobros</h1>
+                    <button class="btn btn-success btn-sm" onclick="markAllPaid()"><i class="fas fa-check-double"></i> Todo</button>
+                </div>
+                <div class="payments-grid" id="todayPaymentsGrid"></div>
+            </div>
+
+            <div class="page" id="page-history">
+                <div class="page-header"><h1><i class="fas fa-history"></i> Historial</h1></div>
+                <div class="search-bar">
+                    <input type="text" id="historySearch" placeholder="Buscar..." onkeyup="filterHistory()">
+                    <input type="date" id="historyDateFrom" onchange="filterHistory()" style="padding:12px; border:2px solid var(--border); border-radius:10px;">
+                    <input type="date" id="historyDateTo" onchange="filterHistory()" style="padding:12px; border:2px solid var(--border); border-radius:10px;">
+                </div>
+                <div class="card">
+                    <div class="card-body" style="padding:0; overflow-x:auto;">
+                        <table>
+                            <thead><tr><th>Fecha</th><th>Cliente</th><th>Monto</th><th>Notas</th></tr></thead>
+                            <tbody id="historyTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="page" id="page-reports">
+                <div class="page-header"><h1><i class="fas fa-file-invoice-dollar"></i> Reportes</h1></div>
+                <div class="form-row" style="margin-bottom:16px;">
+                    <div class="form-group">
+                        <label>Mes</label>
+                        <select id="reportMonth" onchange="generateReport()">
+                            <option value="0">Ene</option><option value="1">Feb</option><option value="2">Mar</option><option value="3">Abr</option><option value="4">May</option><option value="5">Jun</option>
+                            <option value="6">Jul</option><option value="7">Ago</option><option value="8">Sep</option><option value="9">Oct</option><option value="10">Nov</option><option value="11">Dic</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Año</label>
+                        <select id="reportYear" onchange="generateReport()"><option value="2024">2024</option><option value="2025">2025</option><option value="2026" selected>2026</option></select>
+                    </div>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-card green"><div class="label">Total</div><div class="value" id="reportTotal">$0</div></div>
+                    <div class="stat-card blue"><div class="label">Pagos</div><div class="value" id="reportCount">0</div></div>
+                    <div class="stat-card orange"><div class="label">Promedio</div><div class="value" id="reportAvg">$0</div></div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h3>Por Cliente</h3></div>
+                    <div class="card-body" style="padding:0; overflow-x:auto;">
+                        <table>
+                            <thead><tr><th>Cliente</th><th>#</th><th>Total</th><th>%</th></tr></thead>
+                            <tbody id="reportTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="clientModal">
+        <div class="modal">
+            <div class="modal-header"><h2 id="clientModalTitle"><i class="fas fa-user-plus"></i> Nuevo Cliente</h2><button class="modal-close" onclick="closeClientModal()">&times;</button></div>
+            <div class="modal-body">
+                <input type="hidden" id="clientId">
+                <div class="form-group"><label>Nombre *</label><input type="text" id="clientName" placeholder="Ej: Juan Pérez"></div>
+                <div class="form-group"><label>Cédula</label><input type="text" id="clientIdCard" placeholder="Ej: 1234567890"></div>
+                <div class="form-group"><label>Teléfono *</label><input type="tel" id="clientPhone" placeholder="Ej: 3001234567"></div>
+                <div class="form-group"><label>Dirección</label><input type="text" id="clientAddress" placeholder="Ej: Calle 123"></div>
+                <div class="form-row">
+                    <div class="form-group"><label>Monto *</label><input type="number" id="clientAmount" placeholder="500000" min="0"></div>
+                    <div class="form-group"><label>Interés %</label><input type="number" id="clientInterest" placeholder="10" min="0" max="100" value="10"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>Frecuencia *</label><select id="clientFrequency"><option value="weekly">Semanal</option><option value="biweekly">Quincenal</option><option value="monthly">Mensual</option></select></div>
+                    <div class="form-group"><label>Cuota *</label><input type="number" id="clientPayment" placeholder="25000" min="0"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>Inicio *</label><input type="date" id="clientStartDate"></div>
+                    <div class="form-group"><label>Día cobro</label><input type="number" id="clientPaymentDay" placeholder="15" min="1" max="31"></div>
+                </div>
+                <div class="form-group"><label>Notas</label><input type="text" id="clientNotes" placeholder="Notas..."></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" style="background:var(--border); color:var(--text);" onclick="closeClientModal()">Cancelar</button>
+                <button class="btn btn-primary" onclick="saveClient()"><i class="fas fa-save"></i> Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="paymentModal">
+        <div class="modal">
+            <div class="modal-header"><h2><i class="fas fa-money-bill-wave"></i> Pago</h2><button class="modal-close" onclick="closePaymentModal()">&times;</button></div>
+            <div class="modal-body">
+                <input type="hidden" id="paymentClientId">
+                <div class="form-group"><label>Cliente</label><input type="text" id="paymentClientName" readonly style="background:var(--bg);"></div>
+                <div class="form-group"><label>Monto</label><input type="number" id="paymentAmount" min="0"></div>
+                <div class="form-group"><label>Fecha</label><input type="date" id="paymentDate"></div>
+                <div class="form-group"><label>Notas</label><input type="text" id="paymentNotes" placeholder="Pago completo..."></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" style="background:var(--border); color:var(--text);" onclick="closePaymentModal()">Cancelar</button>
+                <button class="btn btn-success" onclick="savePayment()"><i class="fas fa-check"></i> Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="notification-container" id="notificationContainer"></div>
+
+    <script>
+    let currentUser = null;
+    let users = JSON.parse(localStorage.getItem('gota_users')) || [{ id: 1, name: 'Administrador', username: 'admin', password: 'admin', role: 'admin' }];
+    let clients = JSON.parse(localStorage.getItem('gota_clients')) || [];
+    let payments = JSON.parse(localStorage.getItem('gota_payments')) || [];
+    
+    function saveUsers() { localStorage.setItem('gota_users', JSON.stringify(users)); }
+    function saveClients() { localStorage.setItem('gota_clients', JSON.stringify(clients)); }
+    function savePayments() { localStorage.setItem('gota_payments', JSON.stringify(payments)); }
+    
+    function formatMoney(amount) {
+        if (amount === undefined || amount === null) return '0';
+        return amount.toLocaleString('es-CO');
+    }
+    
+    function formatDate(dateStr) {
+        if (!dateStr) return '-';
+        const d = new Date(dateStr + 'T00:00:00');
+        return d.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' });
+    }
+    
+    function getClientBalance(clientId) {
+        const client = clients.find(c => c.id === clientId);
+        if (!client) return 0;
+        const totalPaid = payments.filter(p => p.clientId === clientId).reduce((sum, p) => sum + p.amount, 0);
+        return Math.max(0, client.amount - totalPaid);
+    }
+    
+    function getNextPaymentDate(client) {
+        if (!client || !client.startDate) return null;
+        const start = new Date(client.startDate + 'T00:00:00');
+        const today = new Date();
+        today.setHours(0,0,0,0);
+        let nextPayment = new Date(start);
+        const clientPayments = payments.filter(p => p.clientId === client.id).sort((a,b) => new Date(b.date) - new Date(a.date));
+        const lastPayment = clientPayments[0];
+        if (lastPayment) nextPayment = new Date(lastPayment.date + 'T00:00:00');
+        while (nextPayment <= today) {
+            if (client.frequency === 'weekly') nextPayment.setDate(nextPayment.getDate() + 7);
+            else if (client.frequency === 'biweekly') nextPayment.setDate(nextPayment.getDate() + 14);
+            else if (client.frequency === 'monthly') nextPayment.setMonth(nextPayment.getMonth() + 1);
+        }
+        if (client.paymentDay && client.frequency === 'monthly') {
+            const day = Math.min(client.paymentDay, new Date(nextPayment.getFullYear(), nextPayment.getMonth() + 1, 0).getDate());
+            nextPayment.setDate(day);
+        }
+        return nextPayment.toISOString().split('T')[0];
+    }
+    
+    function getDueClients() {
+        const today = new Date().toISOString().split('T')[0];
+        return clients.filter(client => {
+            const nextPayment = getNextPaymentDate(client);
+            return nextPayment && nextPayment <= today && getClientBalance(client.id) > 0;
+        });
+    }
+    
+    function toggleSidebar() {
+        document.getElementById('sidebar').classList.toggle('open');
+        document.getElementById('overlayBackdrop').classList.toggle('active');
+    }
+    
+    function showRegister() {
+        document.getElementById('loginForm').style.display = 'none';
+        document.getElementById('registerForm').style.display = 'block';
+        document.getElementById('loginToggle').style.display = 'none';
+    }
+    function showLogin() {
+        document.getElementById('loginForm').style.display = 'block';
+        document.getElementById('registerForm').style.display = 'none';
+        document.getElementById('loginToggle').style.display = 'block';
+    }
+    function login() {
+        const username = document.getElementById('loginUsername').value.trim();
+        const password = document.getElementById('loginPassword').value;
+        const user = users.find(u => u.username === username && u.password === password);
+        if (user) {
+            currentUser = user;
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('appContainer').style.display = 'block';
+            document.getElementById('currentUserName').textContent = user.name;
+            showPage('dashboard');
+            showNotification('Bienvenido, ' + user.name + '!', 'success');
+            checkDuePayments();
+        } else {
+            showNotification('Usuario o contraseña incorrectos', 'error');
+        }
+    }
+    function register() {
+        const name = document.getElementById('regName').value.trim();
+        const username = document.getElementById('regUsername').value.trim();
+        const password = document.getElementById('regPassword').value;
+        const password2 = document.getElementById('regPassword2').value;
+        if (!name || !username || !password) { showNotification('Complete todos los campos', 'error'); return; }
+        if (password !== password2) { showNotification('Las contraseñas no coinciden', 'error'); return; }
+        if (users.find(u => u.username === username)) { showNotification('El usuario ya existe', 'error'); return; }
+        users.push({ id: Date.now(), name: name, username: username, password: password, role: 'user' });
+        saveUsers();
+        showNotification('Cuenta creada', 'success');
+        showLogin();
+    }
+    function logout() {
+        currentUser = null;
+        document.getElementById('appContainer').style.display = 'none';
+        document.getElementById('loginScreen').style.display = 'flex';
+        document.getElementById('loginUsername').value = '';
+        document.getElementById('loginPassword').value = '';
+    }
+    
+    function showPage(pageName) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        document.getElementById('page-' + pageName).classList.add('active');
+        const navMap = { dashboard: 0, clients: 1, payments: 2, history: 3, reports: 4 };
+        const navItems = document.querySelectorAll('.nav-item');
+        if (navItems[navMap[pageName]]) navItems[navMap[pageName]].classList.add('active');
+        if (window.innerWidth < 768) toggleSidebar();
+        if (pageName === 'dashboard') updateDashboard();
+        if (pageName === 'clients') renderClients();
+        if (pageName === 'payments') renderTodayPayments();
+        if (pageName === 'history') renderHistory();
+        if (pageName === 'reports') generateReport();
+    }
+    
+    function openClientModal(clientId = null) {
+        const modal = document.getElementById('clientModal');
+        const title = document.getElementById('clientModalTitle');
+        if (clientId) {
+            const client = clients.find(c => c.id === clientId);
+            title.innerHTML = '<i class="fas fa-edit"></i> Editar';
+            document.getElementById('clientId').value = client.id;
+            document.getElementById('clientName').value = client.name;
+            document.getElementById('clientIdCard').value = client.idCard || '';
+            document.getElementById('clientPhone').value = client.phone;
+            document.getElementById('clientAddress').value = client.address || '';
+            document.getElementById('clientAmount').value = client.amount;
+            document.getElementById('clientInterest').value = client.interest || 10;
+            document.getElementById('clientFrequency').value = client.frequency;
+            document.getElementById('clientPayment').value = client.payment;
+            document.getElementById('clientStartDate').value = client.startDate;
+            document.getElementById('clientPaymentDay').value = client.paymentDay || '';
+            document.getElementById('clientNotes').value = client.notes || '';
+        } else {
+            title.innerHTML = '<i class="fas fa-user-plus"></i> Nuevo Cliente';
+            document.getElementById('clientId').value = '';
+            ['clientName','clientIdCard','clientPhone','clientAddress','clientAmount','clientPayment','clientPaymentDay','clientNotes'].forEach(id => document.getElementById(id).value = '');
+            document.getElementById('clientInterest').value = 10;
+            document.getElementById('clientFrequency').value = 'weekly';
+            document.getElementById('clientStartDate').value = new Date().toISOString().split('T')[0];
+        }
+        modal.classList.add('active');
+    }
+    function closeClientModal() { document.getElementById('clientModal').classList.remove('active'); }
+    function saveClient() {
+        const id = document.getElementById('clientId').value;
+        const name = document.getElementById('clientName').value.trim();
+        const phone = document.getElementById('clientPhone').value.trim();
+        const amount = parseFloat(document.getElementById('clientAmount').value);
+        const payment = parseFloat(document.getElementById('clientPayment').value);
+        const startDate = document.getElementById('clientStartDate').value;
+        if (!name || !phone || !amount || !payment || !startDate) { showNotification('Complete los campos obligatorios (*)', 'error'); return; }
+        const clientData = {
+            id: id ? parseInt(id) : Date.now(), name: name, idCard: document.getElementById('clientIdCard').value.trim(),
+            phone: phone, address: document.getElementById('clientAddress').value.trim(), amount: amount,
+            interest: parseFloat(document.getElementById('clientInterest').value) || 10,
+            frequency: document.getElementById('clientFrequency').value, payment: payment, startDate: startDate,
+            paymentDay: parseInt(document.getElementById('clientPaymentDay').value) || null,
+            notes: document.getElementById('clientNotes').value.trim(), createdBy: currentUser.id,
+            createdAt: id ? (clients.find(c => c.id === parseInt(id))?.createdAt || new Date().toISOString()) : new Date().toISOString(), active: true
+        };
+        if (id) { clients[clients.findIndex(c => c.id === parseInt(id))] = clientData; showNotification('Cliente actualizado', 'success'); }
+        else { clients.push(clientData); showNotification('Cliente creado', 'success'); }
+        saveClients(); closeClientModal(); renderClients(); updateDashboard();
+    }
+    function deleteClient(id) {
+        if (!confirm('¿Eliminar este cliente?')) return;
+        clients = clients.filter(c => c.id !== id); payments = payments.filter(p => p.clientId !== id);
+        saveClients(); savePayments(); renderClients(); updateDashboard(); showNotification('Eliminado', 'warning');
+    }
+    function renderClients() {
+        const search = document.getElementById('clientSearch').value.toLowerCase();
+        const filter = document.getElementById('clientFilter').value;
+        let filtered = clients.filter(c => {
+            const matchSearch = c.name.toLowerCase().includes(search) || c.phone.includes(search) || (c.idCard && c.idCard.includes(search));
+            return matchSearch && (filter === 'all' || c.frequency === filter);
+        });
+        const tbody = document.getElementById('clientsTable');
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:30px; color:var(--text-light);"><i class="fas fa-users-slash" style="font-size:28px; margin-bottom:8px; display:block;"></i><h3>No hay clientes</h3></td></tr>';
+            return;
+        }
+        tbody.innerHTML = filtered.map(client => {
+            const balance = getClientBalance(client.id);
+            const nextPayment = getNextPaymentDate(client);
+            const freqLabels = { weekly: 'Sem', biweekly: 'Qui', monthly: 'Men' };
+            const isOverdue = nextPayment && new Date(nextPayment + 'T00:00:00') < new Date();
+            return `<tr>
+                <td><strong>${client.name}</strong><br><small style="color:var(--text-light);">${client.idCard || ''}</small></td>
+                <td>${client.phone}</td><td>$${formatMoney(client.amount)}</td><td>$${formatMoney(client.payment)}</td>
+                <td><span class="badge badge-info">${freqLabels[client.frequency]}</span></td>
+                <td>${nextPayment ? formatDate(nextPayment) + (isOverdue ? ' <span style="color:var(--danger);">!</span>' : '') : '-'}</td>
+                <td><strong>$${formatMoney(balance)}</strong></td>
+                <td>
+                    <button class="btn btn-sm btn-success" onclick="openPaymentModal(${client.id})" style="padding:6px 10px;"><i class="fas fa-dollar-sign"></i></button>
+                    <button class="btn btn-sm" style="background:var(--primary); color:white; padding:6px 10px;" onclick="openClientModal(${client.id})"><i class="fas fa-edit"></i></button>
+                    <button class="btn btn-sm btn-danger" onclick="deleteClient(${client.id})" style="padding:6px 10px;"><i class="fas fa-trash"></i></button>
+                </td>
+            </tr>`;
+        }).join('');
+    }
+    function filterClients() { renderClients(); }
+    
+    function openPaymentModal(clientId) {
+        const client = clients.find(c => c.id === clientId);
+        document.getElementById('paymentClientId').value = clientId;
+        document.getElementById('paymentClientName').value = client.name;
+        document.getElementById('paymentAmount').value = client.payment;
+        document.getElementById('paymentDate').value = new Date().toISOString().split('T')[0];
+        document.getElementById('paymentNotes').value = '';
+        document.getElementById('paymentModal').classList.add('active');
+    }
+    function closePaymentModal() { document.getElementById('paymentModal').classList.remove('active'); }
+    function savePayment() {
+        const clientId = parseInt(document.getElementById('paymentClientId').value);
+        const amount = parseFloat(document.getElementById('paymentAmount').value);
+        const date = document.getElementById('paymentDate').value;
+        const notes = document.getElementById('paymentNotes').value.trim();
+        if (!amount || !date) { showNotification('Complete todos los campos', 'error'); return; }
+        payments.push({ id: Date.now(), clientId: clientId, amount: amount, date: date, notes: notes, registeredBy: currentUser.id, registeredAt: new Date().toISOString() });
+        savePayments(); closePaymentModal(); showNotification('Pago registrado', 'success');
+        renderClients(); renderTodayPayments(); updateDashboard(); renderHistory();
+    }
+    function renderTodayPayments() {
+        const today = new Date().toISOString().split('T')[0];
+        const todayClients = getDueClients();
+        const grid = document.getElementById('todayPaymentsGrid');
+        if (todayClients.length === 0) {
+            grid.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-light);"><i class="fas fa-check-circle" style="font-size:36px; margin-bottom:12px; display:block;"></i><h3>¡Todo al día!</h3></div>`;
+            return;
+        }
+        grid.innerHTML = todayClients.map(client => {
+            const balance = getClientBalance(client.id);
+            const nextPayment = getNextPaymentDate(client);
+            const isOverdue = nextPayment && new Date(nextPayment + 'T00:00:00') < new Date(today + 'T00:00:00');
+            return `<div class="payment-card">
+                <div class="client-name">${client.name}</div>
+                <div class="client-info"><i class="fas fa-phone"></i> ${client.phone}</div>
+                <div class="amount">$${formatMoney(client.payment)}</div>
+                <div class="due-date ${isOverdue ? 'overdue' : 'today'}"><i class="fas fa-calendar"></i> ${isOverdue ? 'Vencido: ' + formatDate(nextPayment) : 'Hoy'}</div>
+                <div style="margin-top:6px; font-size:12px; color:var(--text-light);">Saldo: <strong>$${formatMoney(balance)}</strong></div>
+                <div class="actions">
+                    <button class="btn btn-success btn-sm" onclick="openPaymentModal(${client.id})" style="flex:1; justify-content:center;"><i class="fas fa-check"></i> Pagar</button>
+                    <button class="btn btn-sm" style="background:var(--border); color:var(--text);" onclick="openClientModal(${client.id})"><i class="fas fa-eye"></i></button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+    function markAllPaid() {
+        const todayClients = getDueClients();
+        if (todayClients.length === 0) { showNotification('No hay cobros hoy', 'info'); return; }
+        if (!confirm(`¿Marcar ${todayClients.length} como pagados?`)) return;
+        const today = new Date().toISOString().split('T')[0];
+        todayClients.forEach(client => {
+            payments.push({ id: Date.now() + Math.random(), clientId: client.id, amount: client.payment, date: today, notes: 'Auto', registeredBy: currentUser.id, registeredAt: new Date().toISOString() });
+        });
+        savePayments(); showNotification(`${todayClients.length} pagos registrados`, 'success');
+        renderTodayPayments(); updateDashboard(); renderHistory();
+    }
+    
+    function renderHistory() {
+        const search = document.getElementById('historySearch').value.toLowerCase();
+        const from = document.getElementById('historyDateFrom').value;
+        const to = document.getElementById('historyDateTo').value;
+        let filtered = [...payments].sort((a, b) => new Date(b.date) - new Date(a.date));
+        if (search) filtered = filtered.filter(p => { const c = clients.find(c => c.id === p.clientId); return c && c.name.toLowerCase().includes(search); });
+        if (from) filtered = filtered.filter(p => p.date >= from);
+        if (to) filtered = filtered.filter(p => p.date <= to);
+        const tbody = document.getElementById('historyTable');
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:30px; color:var(--text-light);"><i class="fas fa-receipt" style="font-size:28px; margin-bottom:8px; display:block;"></i><h3>Sin registros</h3></td></tr>';
+            return;
+        }
+        tbody.innerHTML = filtered.map(p => {
+            const client = clients.find(c => c.id === p.clientId);
+            return `<tr><td>${formatDate(p.date)}</td><td><strong>${client ? client.name : '?'}</strong></td><td><strong style="color:var(--secondary);">$${formatMoney(p.amount)}</strong></td><td>${p.notes || '-'}</td></tr>`;
+        }).join('');
+    }
+    function filterHistory() { renderHistory(); }
+    
+    function generateReport() {
+        const month = parseInt(document.getElementById('reportMonth').value);
+        const year = parseInt(document.getElementById('reportYear').value);
+        const monthPayments = payments.filter(p => { const d = new Date(p.date + 'T00:00:00'); return d.getMonth() === month && d.getFullYear() === year; });
+        const total = monthPayments.reduce((sum, p) => sum + p.amount, 0);
+        const count = monthPayments.length;
+        const avg = count > 0 ? total / count : 0;
+        document.getElementById('reportTotal').textContent = '$' + formatMoney(total);
+        document.getElementById('reportCount').textContent = count;
+        document.getElementById('reportAvg').textContent = '$' + formatMoney(avg);
+        const byClient = {};
+        monthPayments.forEach(p => { if (!byClient[p.clientId]) byClient[p.clientId] = { count: 0, total: 0 }; byClient[p.clientId].count++; byClient[p.clientId].total += p.amount; });
+        const tbody = document.getElementById('reportTable');
+        const entries = Object.entries(byClient).sort((a, b) => b[1].total - a[1].total);
+        if (entries.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:30px; color:var(--text-light);"><i class="fas fa-chart-bar" style="font-size:28px; margin-bottom:8px; display:block;"></i><h3>Sin datos</h3></td></tr>';
+            return;
+        }
+        tbody.innerHTML = entries.map(([clientId, data]) => {
+            const client = clients.find(c => c.id === parseInt(clientId));
+            const pct = total > 0 ? ((data.total / total) * 100).toFixed(1) : 0;
+            return `<tr><td><strong>${client ? client.name : '?'}</strong></td><td>${data.count}</td><td><strong>$${formatMoney(data.total)}</strong></td><td><div style="display:flex; align-items:center; gap:6px;"><div style="flex:1; height:6px; background:var(--bg); border-radius:3px; overflow:hidden;"><div style="width:${pct}%; height:100%; background:var(--primary); border-radius:3px;"></div></div><span style="font-size:11px;">${pct}%</span></div></td></tr>`;
+        }).join('');
+    }
+    
+    function updateDashboard() {
+        const totalLoaned = clients.reduce((sum, c) => sum + c.amount, 0);
+        const totalCollected = payments.reduce((sum, p) => sum + p.amount, 0);
+        const totalPending = totalLoaned - totalCollected;
+        const todayDue = getDueClients();
+        const todayAmount = todayDue.reduce((sum, c) => sum + c.payment, 0);
+        document.getElementById('statTotalLoaned').textContent = '$' + formatMoney(totalLoaned);
+        document.getElementById('statTotalCollected').textContent = '$' + formatMoney(totalCollected);
+        document.getElementById('statTodayDue').textContent = todayDue.length;
+        document.getElementById('statPending').textContent = '$' + formatMoney(Math.max(0, totalPending));
+        renderWeekSummary();
+        const list = document.getElementById('todayPaymentsList');
+        if (todayDue.length === 0) {
+            list.innerHTML = '<div style="text-align:center; padding:30px; color:var(--text-light);"><i class="fas fa-check-circle" style="font-size:28px; margin-bottom:8px; display:block;"></i><h3>¡Todo al día!</h3></div>';
+        } else {
+            list.innerHTML = todayDue.slice(0, 5).map(client => {
+                const balance = getClientBalance(client.id);
+                return `<div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--border);"><div><div style="font-weight:600; font-size:14px;">${client.name}</div><div style="font-size:12px; color:var(--text-light);">${client.phone}</div></div><div style="text-align:right;"><div style="font-weight:700; color:var(--primary); font-size:16px;">$${formatMoney(client.payment)}</div><div style="font-size:11px; color:var(--text-light);">Saldo: $${formatMoney(balance)}</div></div></div>`;
+            }).join('');
+        }
+        const badge = document.getElementById('notifBadge');
+        if (todayDue.length > 0) { badge.textContent = todayDue.length; badge.style.display = 'inline'; }
+        else badge.style.display = 'none';
+    }
+    function renderWeekSummary() {
+        const days = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+        const today = new Date();
+        const startOfWeek = new Date(today); startOfWeek.setDate(today.getDate() - today.getDay());
+        let html = '';
+        for (let i = 0; i < 7; i++) {
+            const date = new Date(startOfWeek); date.setDate(startOfWeek.getDate() + i);
+            const dateStr = date.toISOString().split('T')[0];
+            const isToday = dateStr === today.toISOString().split('T')[0];
+            const dayAmount = clients.reduce((sum, client) => { const nextPayment = getNextPaymentDate(client); return nextPayment === dateStr ? sum + client.payment : sum; }, 0);
+            html += `<div class="day-box ${isToday ? 'active' : ''}"><div class="day-name">${days[i]}</div><div class="day-number">${date.getDate()}</div><div class="day-amount">$${formatMoney(dayAmount)}</div></div>`;
+        }
+        document.getElementById('weekSummary').innerHTML = html;
+    }
+    
+    function showNotification(message, type) {
+        const container = document.getElementById('notificationContainer');
+        const notif = document.createElement('div');
+        notif.className = 'notification ' + type;
+        const icons = { success: 'fa-check-circle', error: 'fa-exclamation-circle', warning: 'fa-exclamation-triangle', info: 'fa-info-circle' };
+        notif.innerHTML = '<i class="fas ' + icons[type] + '"></i> <span>' + message + '</span>';
+        container.appendChild(notif);
+        setTimeout(() => { notif.classList.add('removing'); setTimeout(() => notif.remove(), 300); }, 4000);
+    }
+    function checkDuePayments() {
+        const due = getDueClients();
+        if (due.length > 0) setTimeout(() => showNotification('¡Atención! ' + due.length + ' cliente(s) deben pagar hoy', 'warning'), 1000);
+    }
+    
+    function exportData() {
+        const data = { users: users, clients: clients, payments: payments, exportDate: new Date().toISOString(), exportedBy: currentUser ? currentUser.username : 'unknown' };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'gota-a-gota-backup-' + new Date().toISOString().split('T')[0] + '.json'; a.click(); URL.revokeObjectURL(url);
+        showNotification('Datos exportados', 'success');
+    }
+    function importData(input) {
+        const file = input.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+                if (data.users) users = data.users;
+                if (data.clients) clients = data.clients;
+                if (data.payments) payments = data.payments;
+                saveUsers(); saveClients(); savePayments();
+                updateDashboard(); renderClients(); renderHistory();
+                showNotification('Datos importados', 'success');
+            } catch (err) { showNotification('Error al importar', 'error'); }
+        };
+        reader.readAsText(file);
+        input.value = '';
+    }
+    </script>
+</body>
+</html>
