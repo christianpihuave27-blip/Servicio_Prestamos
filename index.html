@@ -6,6 +6,35 @@
     <title>Gota a Gota - Sistema de Cobros</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        import { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, query, orderBy, where, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+        
+        const firebaseConfig = {
+            apiKey: "AIzaSyC61Sqy7I3Zii63LdqP2QnunFqzS1WIgVg",
+            authDomain: "gota-a-gota-c539f.firebaseapp.com",
+            projectId: "gota-a-gota-c539f",
+            storageBucket: "gota-a-gota-c539f.firebasestorage.app",
+            messagingSenderId: "905319829298",
+            appId: "1:905319829298:web:8fc702549a01b64379512b"
+        };
+        
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        
+        window.firebaseDB = db;
+        window.firebaseCollection = collection;
+        window.firebaseDoc = doc;
+        window.firebaseSetDoc = setDoc;
+        window.firebaseGetDoc = getDoc;
+        window.firebaseGetDocs = getDocs;
+        window.firebaseDeleteDoc = deleteDoc;
+        window.firebaseQuery = query;
+        window.firebaseOrderBy = orderBy;
+        window.firebaseWhere = where;
+        window.firebaseOnSnapshot = onSnapshot;
+        window.firebaseWriteBatch = writeBatch;
+    </script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         :root {
@@ -144,7 +173,10 @@
         .hidden-input { display: none; }
         .overlay-backdrop { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 90; display: none; }
         .overlay-backdrop.active { display: block; }
-        
+        .loading-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.8); z-index: 5000; display: none; align-items: center; justify-content: center; }
+        .loading-overlay.active { display: flex; }
+        .spinner { width: 40px; height: 40px; border: 4px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
         @media (min-width: 768px) {
             .sidebar { transform: translateX(0); }
             .main-content { margin-left: 260px; padding: 24px 32px; }
@@ -157,6 +189,8 @@
     </style>
 </head>
 <body>
+    <div class="loading-overlay" id="loadingOverlay"><div class="spinner"></div></div>
+    
     <div class="login-screen" id="loginScreen">
         <div class="login-box">
             <div class="logo"><i class="fas fa-hand-holding-dollar"></i></div>
@@ -351,13 +385,65 @@
 
     <script>
     let currentUser = null;
-    let users = JSON.parse(localStorage.getItem('gota_users')) || [{ id: 1, name: 'Administrador', username: 'admin', password: 'admin', role: 'admin' }];
-    let clients = JSON.parse(localStorage.getItem('gota_clients')) || [];
-    let payments = JSON.parse(localStorage.getItem('gota_payments')) || [];
+    let users = [{ id: 1, name: 'Administrador', username: 'admin', password: 'admin', role: 'admin' }];
+    let clients = [];
+    let payments = [];
+    let db = null;
     
-    function saveUsers() { localStorage.setItem('gota_users', JSON.stringify(users)); }
-    function saveClients() { localStorage.setItem('gota_clients', JSON.stringify(clients)); }
-    function savePayments() { localStorage.setItem('gota_payments', JSON.stringify(payments)); }
+    function showLoading() { document.getElementById('loadingOverlay').classList.add('active'); }
+    function hideLoading() { document.getElementById('loadingOverlay').classList.remove('active'); }
+    
+    async function initFirebase() {
+        while (!window.firebaseDB) {
+            await new Promise(r => setTimeout(r, 100));
+        }
+        db = window.firebaseDB;
+        await loadAllData();
+    }
+    
+    async function loadAllData() {
+        showLoading();
+        try {
+            const usersSnap = await window.firebaseGetDocs(window.firebaseQuery(window.firebaseCollection(db, 'users')));
+            const loadedUsers = [];
+            usersSnap.forEach(doc => loadedUsers.push({ id: doc.id, ...doc.data() }));
+            if (loadedUsers.length > 0) users = loadedUsers;
+            
+            const clientsSnap = await window.firebaseGetDocs(window.firebaseQuery(window.firebaseCollection(db, 'clients')));
+            clients = [];
+            clientsSnap.forEach(doc => clients.push({ id: parseInt(doc.id), ...doc.data() }));
+            
+            const paymentsSnap = await window.firebaseGetDocs(window.firebaseQuery(window.firebaseCollection(db, 'payments'), window.firebaseOrderBy('date', 'desc')));
+            payments = [];
+            paymentsSnap.forEach(doc => payments.push({ id: parseInt(doc.id), ...doc.data() }));
+            
+            showNotification('Datos cargados desde la nube', 'success');
+        } catch (e) {
+            console.error('Error loading:', e);
+            showNotification('Error al cargar datos', 'error');
+        }
+        hideLoading();
+    }
+    
+    async function saveToFirebase(collectionName, id, data) {
+        if (!db) return;
+        try {
+            await window.firebaseSetDoc(window.firebaseDoc(db, collectionName, String(id)), data);
+        } catch (e) {
+            console.error('Error saving:', e);
+            throw e;
+        }
+    }
+    
+    async function deleteFromFirebase(collectionName, id) {
+        if (!db) return;
+        try {
+            await window.firebaseDeleteDoc(window.firebaseDoc(db, collectionName, String(id)));
+        } catch (e) {
+            console.error('Error deleting:', e);
+            throw e;
+        }
+    }
     
     function formatMoney(amount) {
         if (amount === undefined || amount === null) return '0';
@@ -421,7 +507,7 @@
         document.getElementById('registerForm').style.display = 'none';
         document.getElementById('loginToggle').style.display = 'block';
     }
-    function login() {
+    async function login() {
         const username = document.getElementById('loginUsername').value.trim();
         const password = document.getElementById('loginPassword').value;
         const user = users.find(u => u.username === username && u.password === password);
@@ -437,7 +523,7 @@
             showNotification('Usuario o contraseña incorrectos', 'error');
         }
     }
-    function register() {
+    async function register() {
         const name = document.getElementById('regName').value.trim();
         const username = document.getElementById('regUsername').value.trim();
         const password = document.getElementById('regPassword').value;
@@ -445,8 +531,9 @@
         if (!name || !username || !password) { showNotification('Complete todos los campos', 'error'); return; }
         if (password !== password2) { showNotification('Las contraseñas no coinciden', 'error'); return; }
         if (users.find(u => u.username === username)) { showNotification('El usuario ya existe', 'error'); return; }
-        users.push({ id: Date.now(), name: name, username: username, password: password, role: 'user' });
-        saveUsers();
+        const newUser = { id: Date.now(), name: name, username: username, password: password, role: 'user' };
+        users.push(newUser);
+        await saveToFirebase('users', newUser.id, newUser);
         showNotification('Cuenta creada', 'success');
         showLogin();
     }
@@ -502,14 +589,15 @@
         modal.classList.add('active');
     }
     function closeClientModal() { document.getElementById('clientModal').classList.remove('active'); }
-    function saveClient() {
+    async function saveClient() {
+        showLoading();
         const id = document.getElementById('clientId').value;
         const name = document.getElementById('clientName').value.trim();
         const phone = document.getElementById('clientPhone').value.trim();
         const amount = parseFloat(document.getElementById('clientAmount').value);
         const payment = parseFloat(document.getElementById('clientPayment').value);
         const startDate = document.getElementById('clientStartDate').value;
-        if (!name || !phone || !amount || !payment || !startDate) { showNotification('Complete los campos obligatorios (*)', 'error'); return; }
+        if (!name || !phone || !amount || !payment || !startDate) { showNotification('Complete los campos obligatorios (*)', 'error'); hideLoading(); return; }
         const clientData = {
             id: id ? parseInt(id) : Date.now(), name: name, idCard: document.getElementById('clientIdCard').value.trim(),
             phone: phone, address: document.getElementById('clientAddress').value.trim(), amount: amount,
@@ -519,14 +607,38 @@
             notes: document.getElementById('clientNotes').value.trim(), createdBy: currentUser.id,
             createdAt: id ? (clients.find(c => c.id === parseInt(id))?.createdAt || new Date().toISOString()) : new Date().toISOString(), active: true
         };
-        if (id) { clients[clients.findIndex(c => c.id === parseInt(id))] = clientData; showNotification('Cliente actualizado', 'success'); }
-        else { clients.push(clientData); showNotification('Cliente creado', 'success'); }
-        saveClients(); closeClientModal(); renderClients(); updateDashboard();
+        try {
+            if (id) {
+                clients[clients.findIndex(c => c.id === parseInt(id))] = clientData;
+                await saveToFirebase('clients', clientData.id, clientData);
+                showNotification('Cliente actualizado', 'success');
+            } else {
+                clients.push(clientData);
+                await saveToFirebase('clients', clientData.id, clientData);
+                showNotification('Cliente creado', 'success');
+            }
+        } catch (e) {
+            showNotification('Error al guardar', 'error');
+        }
+        hideLoading();
+        closeClientModal(); renderClients(); updateDashboard();
     }
-    function deleteClient(id) {
+    async function deleteClient(id) {
         if (!confirm('¿Eliminar este cliente?')) return;
-        clients = clients.filter(c => c.id !== id); payments = payments.filter(p => p.clientId !== id);
-        saveClients(); savePayments(); renderClients(); updateDashboard(); showNotification('Eliminado', 'warning');
+        showLoading();
+        try {
+            clients = clients.filter(c => c.id !== id);
+            payments = payments.filter(p => p.clientId !== id);
+            await deleteFromFirebase('clients', id);
+            const paymentsToDelete = payments.filter(p => p.clientId === id);
+            for (const p of paymentsToDelete) {
+                await deleteFromFirebase('payments', p.id);
+            }
+            renderClients(); updateDashboard(); showNotification('Eliminado', 'warning');
+        } catch (e) {
+            showNotification('Error al eliminar', 'error');
+        }
+        hideLoading();
     }
     function renderClients() {
         const search = document.getElementById('clientSearch').value.toLowerCase();
@@ -571,15 +683,23 @@
         document.getElementById('paymentModal').classList.add('active');
     }
     function closePaymentModal() { document.getElementById('paymentModal').classList.remove('active'); }
-    function savePayment() {
+    async function savePayment() {
+        showLoading();
         const clientId = parseInt(document.getElementById('paymentClientId').value);
         const amount = parseFloat(document.getElementById('paymentAmount').value);
         const date = document.getElementById('paymentDate').value;
         const notes = document.getElementById('paymentNotes').value.trim();
-        if (!amount || !date) { showNotification('Complete todos los campos', 'error'); return; }
-        payments.push({ id: Date.now(), clientId: clientId, amount: amount, date: date, notes: notes, registeredBy: currentUser.id, registeredAt: new Date().toISOString() });
-        savePayments(); closePaymentModal(); showNotification('Pago registrado', 'success');
-        renderClients(); renderTodayPayments(); updateDashboard(); renderHistory();
+        if (!amount || !date) { showNotification('Complete todos los campos', 'error'); hideLoading(); return; }
+        const payment = { id: Date.now(), clientId: clientId, amount: amount, date: date, notes: notes, registeredBy: currentUser.id, registeredAt: new Date().toISOString() };
+        try {
+            payments.push(payment);
+            await saveToFirebase('payments', payment.id, payment);
+            showNotification('Pago registrado', 'success');
+        } catch (e) {
+            showNotification('Error al registrar', 'error');
+        }
+        hideLoading();
+        closePaymentModal(); renderClients(); renderTodayPayments(); updateDashboard(); renderHistory();
     }
     function renderTodayPayments() {
         const today = new Date().toISOString().split('T')[0];
@@ -606,15 +726,23 @@
             </div>`;
         }).join('');
     }
-    function markAllPaid() {
+    async function markAllPaid() {
         const todayClients = getDueClients();
         if (todayClients.length === 0) { showNotification('No hay cobros hoy', 'info'); return; }
         if (!confirm(`¿Marcar ${todayClients.length} como pagados?`)) return;
+        showLoading();
         const today = new Date().toISOString().split('T')[0];
-        todayClients.forEach(client => {
-            payments.push({ id: Date.now() + Math.random(), clientId: client.id, amount: client.payment, date: today, notes: 'Auto', registeredBy: currentUser.id, registeredAt: new Date().toISOString() });
-        });
-        savePayments(); showNotification(`${todayClients.length} pagos registrados`, 'success');
+        try {
+            for (const client of todayClients) {
+                const payment = { id: Date.now() + Math.random(), clientId: client.id, amount: client.payment, date: today, notes: 'Auto', registeredBy: currentUser.id, registeredAt: new Date().toISOString() };
+                payments.push(payment);
+                await saveToFirebase('payments', payment.id, payment);
+            }
+            showNotification(`${todayClients.length} pagos registrados`, 'success');
+        } catch (e) {
+            showNotification('Error al registrar pagos', 'error');
+        }
+        hideLoading();
         renderTodayPayments(); updateDashboard(); renderHistory();
     }
     
@@ -723,23 +851,29 @@
         const a = document.createElement('a'); a.href = url; a.download = 'gota-a-gota-backup-' + new Date().toISOString().split('T')[0] + '.json'; a.click(); URL.revokeObjectURL(url);
         showNotification('Datos exportados', 'success');
     }
-    function importData(input) {
+    async function importData(input) {
         const file = input.files[0]; if (!file) return;
         const reader = new FileReader();
-        reader.onload = function(e) {
+        reader.onload = async function(e) {
+            showLoading();
             try {
                 const data = JSON.parse(e.target.result);
-                if (data.users) users = data.users;
-                if (data.clients) clients = data.clients;
-                if (data.payments) payments = data.payments;
-                saveUsers(); saveClients(); savePayments();
+                if (data.users) { users = data.users; for (const u of users) await saveToFirebase('users', u.id, u); }
+                if (data.clients) { clients = data.clients; for (const c of clients) await saveToFirebase('clients', c.id, c); }
+                if (data.payments) { payments = data.payments; for (const p of payments) await saveToFirebase('payments', p.id, p); }
                 updateDashboard(); renderClients(); renderHistory();
                 showNotification('Datos importados', 'success');
             } catch (err) { showNotification('Error al importar', 'error'); }
+            hideLoading();
         };
         reader.readAsText(file);
         input.value = '';
     }
+    
+    // Initialize
+    document.addEventListener('DOMContentLoaded', function() {
+        initFirebase();
+    });
     </script>
 </body>
 </html>
